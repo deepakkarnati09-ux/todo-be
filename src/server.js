@@ -12,9 +12,9 @@ const app = express();
 
 // Middleware
 app.use(helmet());
-app.use(cors({ 
-  origin: process.env.CLIENT_URL || 'http://localhost:5173', 
-  credentials: true 
+app.use(cors({
+  origin: '*', // Allows all origins
+  credentials: true // Note: this won't work with '*' in some cases
 }));
 app.use(express.json());
 app.use(morgan('dev'));
