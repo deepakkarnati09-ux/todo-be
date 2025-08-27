@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { prisma } from '../db.js';
+import { query, generateId } from '../db.js';
 import bcrypt from 'bcryptjs';
 import { signJwt } from '../utils/auth.js';
 
@@ -19,23 +19,30 @@ router.post('/signup', async (req, res) => {
     }
     
     // Check if user already exists
-    const existing = await prisma.user.findUnique({ where: { email } });
-    if (existing) {
+    const existingUser = await query(
+      'SELECT id FROM user_details WHERE email = $1',
+      [email]
+    );
+    
+    if (existingUser.rows.length > 0) {
       return res.status(409).json({ error: 'User already exists with this email' });
     }
     
     // Hash password and create user
     const hash = await bcrypt.hash(password, 10);
-    const user = await prisma.user.create({ 
-      data: { email, passwordHash: hash } 
-    });
+    const userId = generateId();
+    
+    await query(
+      'INSERT INTO user_details (id, email, password_hash) VALUES ($1, $2, $3)',
+      [userId, email, hash]
+    );
     
     // Generate JWT token
-    const token = signJwt({ sub: user.id, email: user.email });
+    const token = signJwt({ sub: userId, email });
     
     res.status(201).json({ 
       token, 
-      user: { id: user.id, email: user.email } 
+      user: { id: userId, email } 
     });
   } catch (error) {
     console.error('Signup error:', error);
@@ -53,13 +60,19 @@ router.post('/login', async (req, res) => {
     }
     
     // Find user
-    const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) {
+    const userResult = await query(
+      'SELECT id, email, password_hash FROM user_details WHERE email = $1',
+      [email]
+    );
+    
+    if (userResult.rows.length === 0) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
     
+    const user = userResult.rows[0];
+    
     // Verify password
-    const isValidPassword = await bcrypt.compare(password, user.passwordHash);
+    const isValidPassword = await bcrypt.compare(password, user.password_hash);
     if (!isValidPassword) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }

@@ -1,45 +1,39 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import helmet from 'helmet';
-import morgan from 'morgan';
-import authRouter from './routes/auth.js';
-import tasksRouter from './routes/tasks.js';
+import authRoutes from './routes/auth.js';
+import taskRoutes from './routes/tasks.js';
 
+// Load environment variables
 dotenv.config();
 
 const app = express();
+const PORT = process.env.PORT || 4000;
 
 // Middleware
-app.use(helmet());
-app.use(cors({
-  origin: '*', // Allows all origins
-  credentials: true // Note: this won't work with '*' in some cases
-}));
+app.use(cors());
 app.use(express.json());
-app.use(morgan('dev'));
 
 // Routes
-app.get('/health', (_req, res) => res.json({ ok: true, timestamp: new Date().toISOString() }));
-app.use('/auth', authRouter);
-app.use('/tasks', tasksRouter);
+app.use('/auth', authRoutes);
+app.use('/tasks', taskRoutes);
+
+// Health check endpoint
+app.get('/health', (req, res) => {
+  res.json({ status: 'OK', timestamp: new Date().toISOString() });
+});
 
 // Error handling middleware
 app.use((err, req, res, next) => {
-  console.error(err.stack);
-  res.status(500).json({ error: 'Something went wrong!' });
+  console.error('Unhandled error:', err);
+  res.status(500).json({ error: 'Internal server error' });
 });
 
 // 404 handler
 app.use((req, res) => {
-  res.status(404).json({ error: 'Route not found' });
+  res.status(404).json({ error: 'Endpoint not found' });
 });
-
-const PORT = process.env.PORT || 4000;
 
 app.listen(PORT, () => {
-  console.log(`🚀 Backend server running on port ${PORT}`);
-  console.log(`📱 Health check: http://localhost:${PORT}/health`);
+  console.log(`🚀 Server running on port ${PORT}`);
 });
-
-export default app;
